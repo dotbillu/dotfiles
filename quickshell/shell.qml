@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 import "modules/workspace"
 import "modules/clock"
@@ -13,6 +14,40 @@ import "modules/battery"
 import "theme"
 
 ShellRoot {
+    id: shellRoot
+
+    signal requestClipboardToggle(string screenName)
+
+    Process {
+        id: focusedMonProc
+        command: ["bash", "-c", "hyprctl monitors -j | jq -r '.[] | select(.focused) | .name'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let name = this.text.trim()
+                if (name) shellRoot.requestClipboardToggle(name)
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "clipboard"
+        function toggle() {
+            let focusedName = (typeof Hyprland !== "undefined" && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name) ? Hyprland.focusedMonitor.name : ""
+            if (focusedName !== "") {
+                shellRoot.requestClipboardToggle(focusedName)
+            } else {
+                focusedMonProc.running = false
+                focusedMonProc.running = true
+            }
+        }
+        function open() {
+            toggle()
+        }
+        function close() {
+            shellRoot.requestClipboardToggle("__CLOSE__")
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -139,6 +174,17 @@ ShellRoot {
                                 id: clipboardModule
                                 panelWindow: bar
                                 barScreenX: leftControls.x + 48 // Approximate absolute offset
+
+                                Connections {
+                                    target: shellRoot
+                                    function onRequestClipboardToggle(screenName) {
+                                        if (screenName === "__CLOSE__") {
+                                            clipboardModule.closeWidget()
+                                        } else if (screenName === bar.screen.name) {
+                                            clipboardModule.toggleWidget()
+                                        }
+                                    }
+                                }
                             }
 
                             Item { width: 6 }

@@ -25,3 +25,49 @@ This `AGENT.md` file contains a brain-dump of all the specific architectural cho
 - The user prefers highly integrated, unified popups.
 - For example, `SoundWidget.qml` displays the per-application volume sliders directly inside the main dropdown view alongside the master volume and device pickers, avoiding the use of nested sub-pages. 
 - Ensure that text headings use `Theme.colors.textPrimary` for high visibility and contrast.
+
+---
+
+## 6. Clipboard Architecture & `cliphist` Traps (CRITICAL)
+
+### Trap 1: `cliphist wipe -older-than` DOES NOT EXIST (Database Nuke Bug)
+- **What happened:** In `cliphist 0.7.0`, `wipe` does NOT accept `-older-than` or duration flags. 
+- **The failure:** Running `cliphist wipe -older-than 72h` silently discards the unrecognized argument and executes `Wipe()` unconditionally, instantly wiping the user's entire clipboard history database (`db.sqlite3`).
+- **Fix / Rule:** **NEVER run `cliphist wipe -older-than`**. Clipboard retention is controlled by configuring max items in `~/.config/cliphist/config` (e.g., `max-items 10000`, `max-dedupe-search 200`), not via timed wipes.
+
+### Trap 2: Subshell Variable Expansion in Quickshell Process Commands
+- **What happened:** When executing inline bash scripts inside a QML `Process { command: ["bash", "-c", "..."] }`, variables like `[ -z "$id" ]` inside double-quoted command strings expand during QML/shell compilation into `[ -z "" ]`, evaluating as true for every single iteration and dropping clips.
+- **Fix / Rule:** Do not write long inline bash scripts inside QML `Process` commands. Put extraction/parsing scripts into standalone executable shell scripts (e.g., [`modules/clipboard/get_clips.sh`](file:///home/abhay/.config/quickshell/modules/clipboard/get_clips.sh)) and run that directly.
+
+### Trap 3: Wayland Layer-Shell Surfaces & Multi-Monitor (`Super + O` on Wrong Display)
+- **What happened:** Layer-shell surfaces (`PanelWindow`) in Wayland are permanently attached to a specific `wl_output` (monitor) at creation time. You cannot dynamically move an existing `PanelWindow` between monitors at runtime.
+- **The failure:** If `IpcHandler` is attached to a monitor-0 widget instance, triggering `Super + O` toggles the window on monitor 0 (eDP-1) even when the user is actively working on an external display (HDMI-A-1).
+- **Fix / Rule:** 
+  1. Instantiate `ClipboardWidget` inside `Variants { model: Quickshell.screens }` so every output has its own layer-shell instance.
+  2. Put the `IpcHandler` at the root (`ShellRoot` in `shell.qml`).
+  3. On trigger, query `Hyprland.focusedMonitor.name` (or `hyprctl monitors -j`), find the corresponding `ClipboardModule` instance for that screen, and toggle that specific widget.
+
+### Trap 4: Reactive Selection Lag / Out-of-Sync Inspector
+- **What happened:** Clicking an item on the left showed the previously clicked item on the right.
+- **The failure:** Twofold:
+  1. Declaratively binding `selectedItem` to `filteredHistory[selectedIndex]` creates a multi-tick delay in QML's binding evaluator.
+  2. Spawning asynchronous processes (`cliphist decode <id>`) without correlation IDs causes responses from older, slower decode operations to finish *after* newer ones, clobbering the preview text.
+- **Fix / Rule:** Use an atomic `selectItem(index)` function that updates `selectedIndex` and `currentItem` simultaneously. Attach a property `property string itemId: ""` to `previewProc`, and in `onStreamFinished`, only accept the output if `previewProc.itemId === currentItem.id`.
+
+### Trap 5: `ScrollView` + `ColumnLayout` vs. `ListView` Auto-scrolling
+- **What happened:** Navigating with keyboard arrows scrolled the focus index past item 6/7, but the left list view didn't scroll into view, leaving the highlighted delegate hidden off-screen while the right pane changed.
+- **Fix / Rule:** Do not use `ScrollView` + `ColumnLayout` with `Repeater` for navigable lists. Use a proper `ListView` and explicitly invoke `clipListView.positionViewAtIndex(selectedIndex, ListView.Contain)` on selection change.
+
+### 7. User Aesthetic & Interaction Preferences for Clipboard
+- **Minimal, non-boxy, dark matte styling:** `#09090D` background, subtle borders (`#18FFFFFF`), no bulky buttons ("Copy", "Delete", "Clear", "Refresh").
+- **Keyboard-first interaction:**
+  - `Super + O` to open/toggle on currently focused monitor.
+  - `←` / `→`: Cycle categories (`All`, `Text`, `Images`, `Code`, `Links`).
+  - `↑` / `↓`: Move selection through list items with auto-scrolling.
+  - `Enter`: Copy selected item to clipboard via `wl-copy` and dismiss.
+  - `/`: Activate search input filter (`Esc` to dismiss search or close).
+  - `Esc`: Close widget.
+- **Metadata layout:**
+  - Thumbnails for images; `</>` monospace icon for code; `󰌹` for links; `󰅍` for text.
+  - Timestamps (`now`, `5m`, `2h`, `1d`) must be small (`font.pixelSize: 9`) and placed on the **far right edge** of each row.
+  - Right pane shows full monospace/sans text preview or aspect-fit image preview with resolution/file size overlay.

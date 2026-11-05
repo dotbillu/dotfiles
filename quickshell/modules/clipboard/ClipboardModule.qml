@@ -16,7 +16,15 @@ Rectangle {
     radius: 20
     color: "transparent"
 
-    property bool widgetOpen: false
+    property bool widgetOpen: clipboardWidget.visible
+
+    function toggleWidget() {
+        clipboardWidget.toggle()
+    }
+
+    function closeWidget() {
+        if (clipboardWidget.visible) clipboardWidget.hide()
+    }
 
     Text {
         anchors.centerIn: parent
@@ -28,45 +36,16 @@ Rectangle {
 
     HoverHandler {
         id: rootHover
-        onHoveredChanged: {
-            if (hovered) closeDelay.stop()
-            else if (root.widgetOpen && !clipboardWidget.popupHovered) closeDelay.restart()
-        }
-    }
-
-    Timer {
-        id: closeDelay
-        interval: 400
-        onTriggered: {
-            if (!rootHover.hovered && !clipboardWidget.popupHovered) {
-                root.widgetOpen = false
-                clipboardWidget.hide()
-            }
-        }
     }
 
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            if (root.widgetOpen) {
-                root.widgetOpen = false
-                clipboardWidget.hide()
-            } else {
-                root.widgetOpen = true
-                clipboardWidget.show()
-            }
-        }
+        onClicked: clipboardWidget.toggle()
     }
 
     ClipboardWidget {
         id: clipboardWidget
-        anchor.window: root.panelWindow
-        anchor.rect.x: root.barScreenX
-        anchor.rect.y: 40
-        onPopupHoveredChanged: {
-            if (popupHovered) closeDelay.stop()
-            else if (!rootHover.hovered) closeDelay.restart()
-        }
+        targetScreen: root.panelWindow ? root.panelWindow.screen : null
     }
 }
