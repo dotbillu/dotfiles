@@ -19,6 +19,7 @@ QtObject {
             "brave": "brave-desktop",
             "zen": "zen-browser",
             "zen-browser": "zen-browser",
+            "zen-bin": "zen-browser",
             "firefox": "firefox-developer-edition",
             "chromium": "chromium",
             "google-chrome": "google-chrome",
@@ -60,6 +61,7 @@ QtObject {
         else if (key.includes("chrome")) key = "chrome";
         else if (key.includes("firefox")) key = "firefox";
         else if (key.includes("kitty")) key = "kitty";
+        else if (key.includes("zen")) key = "zen-browser";
         
         let mapped = iconMap[key] || key;
         

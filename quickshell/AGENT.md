@@ -71,3 +71,23 @@ This `AGENT.md` file contains a brain-dump of all the specific architectural cho
   - Thumbnails for images; `</>` monospace icon for code; `󰌹` for links; `󰅍` for text.
   - Timestamps (`now`, `5m`, `2h`, `1d`) must be small (`font.pixelSize: 9`) and placed on the **far right edge** of each row.
   - Right pane shows full monospace/sans text preview or aspect-fit image preview with resolution/file size overlay.
+
+---
+
+## 8. Sound Widget & Pipewire Audio Streams Fixes
+
+### Duplicate Audio Streams for Single App / Browser
+- **What happened:** Browsers like Zen/Firefox create multiple Pipewire stream nodes (e.g. one primary active playback stream and one or more idle/suspended placeholder streams like `media.name = "AudioStream"`, or one-off notification bursts).
+- **The failure:** `SoundWidget.qml` looped through all nodes with `isStream && isSink` and pushed each into `appStreams` blindly. Consequently, a single application showed up 2–3 times in the volume popup.
+- **Fix / Rule:** In `SoundWidget.qml`:
+  1. Sort candidate stream nodes prioritizing active/uncorked and rich-media streams over corked/generic placeholders.
+  2. Filter out one-off notification role streams (`media.role === "notification"`).
+  3. Aggregate by unique process identity `binary:pid` (or `appName`), keeping only the primary audio stream per process and discarding suspended/corked placeholder streams (`isCorked && mediaName === "audiostream"`).
+
+### Wrong / Missing Application Icons
+- **What happened:**
+  1. Pipewire process binaries often report names like `zen-bin` or `Zen`. In `AppIcons.qml`, queries for `zen-bin` or `zen` returned `image://icon/zen` or `image://icon/zen-bin`, which do not exist in standard icon themes (the standard desktop icon is `zen-browser`).
+  2. The system GTK icon theme was set to `Adwaita` (which lacks third-party application icons like `spotify.svg`, `brave-desktop.svg`, etc.), whereas the complete `Papirus` icon theme is installed.
+- **Fix / Rule:**
+  1. Updated `services/AppIcons.qml` to map `zen`, `zen-browser`, and `zen-bin` (and any key containing `"zen"`) directly to `"zen-browser"`.
+  2. Updated GTK-3 settings (`~/.config/gtk-3.0/settings.ini`) and gsettings (`org.gnome.desktop.interface icon-theme`) to `Papirus`, where all application icons (`spotify`, `zen-browser`, `discord`, `brave-desktop`, etc.) resolve cleanly via `image://icon/`.

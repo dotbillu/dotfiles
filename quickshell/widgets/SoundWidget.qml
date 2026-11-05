@@ -98,10 +98,67 @@ PopupWindow {
                     else sources.push(n);
                 }
             }
+
+            // Deduplicate app streams:
+            // 1. Filter out placeholder/idle streams like "AudioStream" or corked notification streams
+            // 2. Group by app process identity (binary, pid, or appName) so single audio sources don't register multiple entries
+            let filteredApps = [];
+            let seenAppKeys = {};
+
+            // Sort so active/richer streams are prioritized over generic/idle ones
+            apps.sort(function(a, b) {
+                let aProps = a.properties || {};
+                let bProps = b.properties || {};
+                let aCorked = aProps["pulse.corked"] === "true";
+                let bCorked = bProps["pulse.corked"] === "true";
+                if (aCorked !== bCorked) return aCorked ? 1 : -1;
+
+                let aMedia = (aProps["media.name"] || "").trim().toLowerCase();
+                let bMedia = (bProps["media.name"] || "").trim().toLowerCase();
+                let aGeneric = (aMedia === "" || aMedia === "audiostream" || aMedia === "bell-window-system");
+                let bGeneric = (bMedia === "" || bMedia === "audiostream" || bMedia === "bell-window-system");
+                if (aGeneric !== bGeneric) return aGeneric ? 1 : -1;
+
+                return 0;
+            });
+
+            for (let j = 0; j < apps.length; j++) {
+                let appNode = apps[j];
+                let props = appNode.properties || {};
+                let clientProps = (appNode.client && appNode.client.properties) ? appNode.client.properties : {};
+
+                // Skip system bell / one-off notification bursts if corked or idle
+                let mediaRole = (props["media.role"] || "").toLowerCase();
+                if (mediaRole === "notification" || mediaRole === "event") continue;
+
+                let pid = props["application.process.id"] || clientProps["application.process.id"] || "";
+                let binary = props["application.process.binary"] || clientProps["application.process.binary"] || "";
+                let appName = props["application.name"] || clientProps["application.name"] || appNode.nickname || appNode.description || appNode.name || "";
+                
+                // Unique key per app source
+                let appKey = (pid !== "") ? (binary + ":" + pid) : (binary || appName).toLowerCase();
+                if (!appKey) appKey = "app_" + appNode.id;
+
+                let mediaName = (props["media.name"] || "").trim().toLowerCase();
+                let isCorked = props["pulse.corked"] === "true";
+
+                // If we already have a stream for this application process, keep only the primary one
+                if (seenAppKeys[appKey]) {
+                    continue;
+                }
+
+                // If there's an inactive placeholder like "AudioStream" that is corked, drop it if there's no media
+                if (isCorked && mediaName === "audiostream") {
+                    continue;
+                }
+
+                seenAppKeys[appKey] = true;
+                filteredApps.push(appNode);
+            }
             
             popup.allSinks = sinks;
             popup.allSources = sources;
-            popup.appStreams = apps;
+            popup.appStreams = filteredApps;
         }
     }
 
