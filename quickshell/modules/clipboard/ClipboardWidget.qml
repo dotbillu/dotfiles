@@ -242,7 +242,7 @@ PanelWindow {
     Process {
         id: previewProc
         property string itemId: ""
-        command: ["cliphist", "decode", itemId]
+        command: ["/home/abhay/.config/quickshell/modules/clipboard/decode_preview.sh", itemId]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (rootWindow.currentItem && rootWindow.currentItem.id === previewProc.itemId) {
@@ -256,6 +256,41 @@ PanelWindow {
         id: copyProc
         property string itemId: ""
         command: ["bash", "-c", "cliphist decode " + itemId + " | wl-copy"]
+    }
+
+    Process {
+        id: deleteProc
+        property string itemId: ""
+        command: ["/home/abhay/.config/quickshell/modules/clipboard/delete_clip.sh", itemId]
+    }
+
+    function deleteItem(item) {
+        if (!item || !item.id) return
+        let targetId = item.id
+
+        // Execute backend delete
+        deleteProc.itemId = targetId
+        deleteProc.running = false
+        deleteProc.running = true
+
+        // Remove from clipHistory in-place
+        let newHistory = []
+        for (let i = 0; i < clipHistory.length; i++) {
+            if (clipHistory[i].id !== targetId) {
+                newHistory.push(clipHistory[i])
+            }
+        }
+        clipHistory = newHistory
+
+        // Re-filter and keep logical selection position
+        let curIdx = selectedIndex
+        updateFilteredList()
+        if (filteredHistory.length > 0) {
+            let nextIdx = Math.min(curIdx, filteredHistory.length - 1)
+            selectItem(nextIdx)
+        } else {
+            selectItem(-1)
+        }
     }
 
     function copyItemAndClose(item) {
@@ -317,6 +352,11 @@ PanelWindow {
                     rootWindow.selectItem(rootWindow.selectedIndex - 1)
                 }
                 event.accepted = true
+            } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+                if (!rootWindow.searchActive && rootWindow.currentItem) {
+                    rootWindow.deleteItem(rootWindow.currentItem)
+                    event.accepted = true
+                }
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (rootWindow.currentItem) {
                     rootWindow.copyItemAndClose(rootWindow.currentItem)
@@ -578,12 +618,41 @@ PanelWindow {
                                     font.pixelSize: 9
                                     color: (index === rootWindow.selectedIndex) ? Theme.colors.accent : Theme.colors.textMuted
                                     opacity: 0.65
+                                    visible: !deleteBtnMouse.containsMouse && !itemMouse.containsMouse
+                                }
+
+                                // Delete button on hover or active row
+                                Rectangle {
+                                    width: 22
+                                    height: 22
+                                    radius: 4
+                                    color: deleteBtnMouse.containsMouse ? "#33FF5555" : "transparent"
+                                    visible: deleteBtnMouse.containsMouse || itemMouse.containsMouse || index === rootWindow.selectedIndex
+                                    z: 10
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰅖"
+                                        font.pixelSize: 12
+                                        color: deleteBtnMouse.containsMouse ? "#FF5555" : Theme.colors.textMuted
+                                    }
+
+                                    MouseArea {
+                                        id: deleteBtnMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            rootWindow.deleteItem(modelData)
+                                        }
+                                    }
                                 }
                             }
 
                             MouseArea {
                                 id: itemMouse
                                 anchors.fill: parent
+                                anchors.rightMargin: 30
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: rootWindow.selectItem(index)

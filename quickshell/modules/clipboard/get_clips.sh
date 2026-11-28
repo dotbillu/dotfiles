@@ -13,7 +13,7 @@ while IFS=$'\t' read -r tid tval; do
     [ -n "$tid" ] && TS_MAP["$tid"]="$tval"
 done < "$TS_FILE"
 
-cliphist -preview-width 300 list | head -n 120 | while IFS=$'\t' read -r id text; do
+cliphist -preview-width 300 list | head -n 500 | while IFS=$'\t' read -r id text; do
     if [ -n "$id" ]; then
         ts="${TS_MAP[$id]}"
         if [ -z "$ts" ]; then

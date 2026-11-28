@@ -34,11 +34,10 @@ hl.config({
 		},
 
 		blur = {
-			enabled = 0,
-			-- size = 5,
-			-- passes = 1,
-			-- new_optimizations = true,
-			-- ignore_opacity = false,
+			enabled = false,
+			size = 8,
+			passes = 2,
+			variant ="ripple",
 		},
 	},
 
@@ -46,4 +45,3 @@ hl.config({
 		enabled = true,
 	},
 })
-

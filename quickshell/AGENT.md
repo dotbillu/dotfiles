@@ -91,3 +91,30 @@ This `AGENT.md` file contains a brain-dump of all the specific architectural cho
 - **Fix / Rule:**
   1. Updated `services/AppIcons.qml` to map `zen`, `zen-browser`, and `zen-bin` (and any key containing `"zen"`) directly to `"zen-browser"`.
   2. Updated GTK-3 settings (`~/.config/gtk-3.0/settings.ini`) and gsettings (`org.gnome.desktop.interface icon-theme`) to `Papirus`, where all application icons (`spotify`, `zen-browser`, `discord`, `brave-desktop`, etc.) resolve cleanly via `image://icon/`.
+
+---
+
+## 9. Clipboard Item Deletion
+
+### Delete Mechanism (`cliphist delete` syntax)
+- `cliphist delete` expects input on `stdin` matching the full line representation or exact item format from `cliphist list`.
+- Feeding just an ID or passing the ID as a CLI argument will NOT work and can hang waiting on stdin.
+- Safe deletion is handled via [`modules/clipboard/delete_clip.sh`](file:///home/abhay/.config/quickshell/modules/clipboard/delete_clip.sh):
+  `cliphist list | awk -v id="$ID" '$1 == id' | cliphist delete`
+- It also cleans up any decoded image thumbnail cache in `/tmp/quickshell_cliphist/${ID}.png` and strips the entry from `~/.cache/cliphist/timestamps.tsv`.
+- In [`ClipboardWidget.qml`](file:///home/abhay/.config/quickshell/modules/clipboard/ClipboardWidget.qml):
+  - Keyboard: Pressing `Delete` or `Backspace` (when not actively searching) deletes the currently highlighted item immediately and updates the UI model in-place.
+  - Mouse: A sleek delete `󰅖` button appears on the right side of the row on hover / selection. Clicking it immediately deletes that specific item.
+
+---
+
+## 10. Large Clipboard Payload Preview Freezes
+
+### Issue
+- Items copied to clipboard can be several megabytes large (e.g. huge JSON dumps, bulk track IDs, logs, minified bundles).
+- Decoding and pumping 3MB+ of text into a QML `TextArea` freezes the Quickshell UI thread completely while layout and font metrics calculate word wrapping.
+
+### Solution
+- Created [`modules/clipboard/decode_preview.sh`](file:///home/abhay/.config/quickshell/modules/clipboard/decode_preview.sh).
+- It caps the preview payload to the first 20,000 characters using `head -c` (<15ms response time) and appends `[... Truncated for preview. Press Enter to copy full content ...]`.
+- Copying via <kbd>Enter</kbd> or double-click still invokes full `cliphist decode "$id" | wl-copy`, copying 100% of the payload to the system clipboard without truncation.

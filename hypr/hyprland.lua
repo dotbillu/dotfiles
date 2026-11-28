@@ -41,6 +41,28 @@ hl.config({
 		hide_on_key_press = true,
 		-- no_warps = true,
 	},
+	decoration = {
+		wobble = {
+			enabled = true,
+			stiffness = 200,
+			damping = 17,
+			mass = 1,
+			intensity = 1.0,
+			mesh = 32,
+		},
+		-- motion_blur = {
+		-- 	enabled = true,
+		-- 	samples = 7,
+		-- },
+		-- 	blur = {
+		-- 		water = {
+		-- 			damping = 1,
+		-- 			duration = 60,
+		-- 			radius = 1000,
+		-- 			speed = 9,
+		-- 		},
+		-- 	},
+	},
 })
 
 ------------------
@@ -54,4 +76,10 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.device({
 	name = "epic-mouse-v1",
 	sensitivity = 0,
+})
+
+hl.permission({
+	binary = "/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland",
+	type = "screencopy",
+	mode = "allow",
 })

@@ -117,7 +117,7 @@ hl.window_rule({
 	match = {
 		class = "kitty-dropterm",
 	},
-	no_blur = true,
+	-- no_blur = true,
 })
 hl.window_rule({
 	match = {

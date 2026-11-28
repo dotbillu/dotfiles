@@ -3,7 +3,7 @@ hl.curve("easeInOutCubic", { type = "bezier", points = { { 0.65, 0.05 }, { 0.36,
 hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
 hl.curve("almostLinear", { type = "bezier", points = { { 0.5, 0.5 }, { 0.75, 1 } } })
 hl.curve("quick", { type = "bezier", points = { { 0.15, 0 }, { 0.1, 1 } } })
-hl.curve("wind", { type = "bezier", points = { { 0.05, 0.85 }, { 0.03, 0.97} } })
+hl.curve("wind", { type = "bezier", points = { { 0.05, 0.85 }, { 0.03, 0.97 } } })
 hl.curve("winIn", { type = "bezier", points = { { 0.07, 0.88 }, { 0.04, 0.99 } } })
 hl.curve("winOut", { type = "bezier", points = { { 0.20, -0.15 }, { 0, 1 } } })
 hl.curve("liner", { type = "bezier", points = { { 1, 1 }, { 1, 1 } } })
@@ -21,14 +21,37 @@ hl.curve("easeOutExpo", { type = "bezier", points = { { 0.10, 0.94 }, { 0.23, 0.
 hl.curve("softAcDecel", { type = "bezier", points = { { 0.20, 0.20 }, { 0.15, 1 } } })
 hl.curve("md2", { type = "bezier", points = { { 0.30, 0 }, { 0.15, 1 } } })
 hl.curve("OutBack", { type = "bezier", points = { { 0.28, 1.40 }, { 0.58, 1 } } })
+hl.curve("wobbleMove", {
+	type = "bezier",
+	points = { { 0.28, 1.4 }, { 0.58, 1 } },
+})
 
 -------------------------
 ---- ANIMATIONS ---------
 -------------------------
 hl.animation({ leaf = "border", enabled = true, speed = 1.6, bezier = "liner" })
 hl.animation({ leaf = "borderangle", enabled = true, speed = 2, bezier = "liner", style = "loop" })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 3 , bezier = "winIn", style = "slide" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 0.2, bezier = "wind", style = "slide" })
+hl.animation({
+	leaf = "windowsIn",
+	enabled = true,
+	speed = 3,
+	bezier = "OutBack",
+	style = "popin",
+})
+hl.animation({
+	leaf = "windowsOut",
+	enabled = true,
+	speed = 3,
+	bezier = "easeInOutCubic",
+	style = "popin",
+})
+hl.animation({
+	leaf = "windowsMove",
+	enabled = true,
+	speed = 2,
+	bezier = "wobbleMove",
+	style = "slide",
+})
 hl.animation({ leaf = "fade", enabled = true, speed = 1.8, bezier = "md3_decel" })
 hl.animation({ leaf = "layersIn", enabled = true, speed = 4, bezier = "easeOutQuint", style = "fade" })
 hl.animation({ leaf = "layersOut", enabled = true, speed = 1.5, bezier = "linear", style = "fade" })
